@@ -70,7 +70,6 @@ export function SiteNavbar({
   const navItems = [
     { name: dictionary.nav.home, link: `/${locale}` },
     { name: dictionary.nav.gallery, link: `/${locale}/gallery` },
-    { name: dictionary.nav.menus, link: `/${locale}/menu` },
     { name: dictionary.nav.contact, link: `/${locale}/contact` },
   ];
 

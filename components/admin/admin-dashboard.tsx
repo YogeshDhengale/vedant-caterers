@@ -11,6 +11,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import type { MenuCategory, MenuItem } from "@/lib/menu-store"
 import type { GalleryCategory } from "@/lib/gallery-store"
 import type { Testimonial } from "@/lib/testimonials-store"
+import Link from "next/link"
 
 export function AdminDashboard({
   categories,
@@ -45,6 +46,9 @@ export function AdminDashboard({
         </div>
         <Button type="button" variant="outline" onClick={logout}>
           Sign out
+        </Button>
+        <Button asChild>
+          <Link href={"/en/menu"}>Build Menu</Link>
         </Button>
       </div>
 

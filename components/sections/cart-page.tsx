@@ -137,6 +137,7 @@ export function CartPage({ content, locale }: { content: CartCopy; locale: Local
           phone: data.phone,
           venue: data.venue,
           date: data.eventDate,
+          instructions: data.instructions,
           locale,
           items: cart.lines.map((line) => ({
             key: line.key,

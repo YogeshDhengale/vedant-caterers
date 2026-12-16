@@ -33,7 +33,7 @@ const rowBaselines = [
 export type ProgramPdfItem = {
   name: string;
   section: string;
-  quantity: number;
+  quantity: number;  
 };
 
 export type ProgramPdfLine = ProgramPdfItem & {
@@ -48,6 +48,7 @@ export type ProgramPdfDetails = {
   phone: string;
   venue: string;
   date: string;
+  instructions?: string;
   locale?: Locale;
   items: ProgramPdfItem[];
 };
@@ -241,6 +242,85 @@ function paintCover(
   replaceValue(page, 245, 268.9, details.phone, fonts);
   replaceValue(page, 245, 234.7, details.venue, fonts);
   replaceValue(page, 244, 209.5, displayDate(details.date), fonts);
+  paintInstructions(page, details.instructions ?? "", fonts);
+}
+
+const instructionX = 139;
+const instructionTop = 177.5;
+const instructionSize = 12;
+const instructionLeading = 16;
+const instructionWidth = 390;
+const instructionLineLimit = 4;
+
+function paintInstructions(page: PDFPage, value: string, fonts: PdfFonts) {
+  const lines = wrapInstructionLines(value, fonts);
+  lines.forEach((line, index) => {
+    drawLeft(
+      page,
+      instructionX,
+      instructionTop - index * instructionLeading,
+      line,
+      fonts,
+      instructionWidth,
+      instructionSize,
+    );
+  });
+}
+
+function wrapInstructionLines(value: string, fonts: PdfFonts) {
+  const words = value.replace(/\s+/g, " ").trim().split(" ").filter(Boolean);
+  if (words.length === 0) return [];
+  const font = pickFont(words.join(" "), fonts);
+  const widthOf = (text: string) =>
+    textWidth(font, encodeForFont(text, font, fonts), instructionSize, fonts);
+  const lines: string[] = [];
+  let current = "";
+  let overflow = false;
+
+  for (let index = 0; index < words.length; index += 1) {
+    const word = words[index] ?? "";
+    const next = current ? `${current} ${word}` : word;
+    if (widthOf(next) <= instructionWidth) {
+      current = next;
+      continue;
+    }
+    if (!current) {
+      current = clipLine(font, word, fonts, false);
+      continue;
+    }
+    if (lines.length === instructionLineLimit - 1) {
+      overflow = true;
+      break;
+    }
+    lines.push(current);
+    current = "";
+    index -= 1;
+  }
+
+  if (current && lines.length < instructionLineLimit) lines.push(current);
+  else if (current) overflow = true;
+
+  if (overflow && lines.length > 0) {
+    const last = lines.length - 1;
+    lines[last] = clipLine(font, lines[last] ?? "", fonts, true);
+  }
+  return lines;
+}
+
+function clipLine(
+  font: PDFFont,
+  text: string,
+  fonts: PdfFonts,
+  ellipsis: boolean,
+) {
+  const suffix = ellipsis ? "..." : "";
+  let clipped = text.trim();
+  const widthOf = (value: string) =>
+    textWidth(font, encodeForFont(value, font, fonts), instructionSize, fonts);
+  while (clipped.length > 1 && widthOf(`${clipped}${suffix}`) > instructionWidth) {
+    clipped = clipTextEnd(clipped);
+  }
+  return `${clipped}${suffix}`;
 }
 
 function paintMenuPage(

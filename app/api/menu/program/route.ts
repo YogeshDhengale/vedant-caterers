@@ -16,6 +16,7 @@ export async function POST(request: Request) {
     phone: parsed.phone,
     venue: parsed.venue,
     date: parsed.date,
+    instructions: parsed.instructions,
     locale: parsed.locale,
     items,
   })
@@ -35,6 +36,7 @@ function parseDetails(body: unknown) {
   const phone = text(record.phone, 40)
   const venue = text(record.venue, 160)
   const date = text(record.date, 20)
+  const instructions = text(record.instructions, 400)
   const localeValue = text(record.locale, 8)
   const locale: Locale = hasLocale(localeValue) ? localeValue : "en"
   if (!name || phone.replace(/\D/g, "").length < 8) return null
@@ -53,7 +55,7 @@ function parseDetails(body: unknown) {
     lines.push({ name: itemName, section, quantity, key: key || undefined, kind })
   }
 
-  return { name, phone, venue, date, locale, lines }
+  return { name, phone, venue, date, instructions, locale, lines }
 }
 
 function text(value: unknown, max: number) {

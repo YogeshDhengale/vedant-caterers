@@ -52,7 +52,16 @@ function parseDetails(body: unknown) {
     if (!itemName || !Number.isInteger(quantity) || quantity < 1 || quantity > 99) return null
     const key = text(item.key, 80)
     const kind = item.kind === "package" || item.kind === "dish" ? item.kind : undefined
-    lines.push({ name: itemName, section, quantity, key: key || undefined, kind })
+    const packageSelections = parsePackageSelections(item.packageSelections)
+    if (packageSelections === null) return null
+    lines.push({
+      name: itemName,
+      section,
+      quantity,
+      key: key || undefined,
+      kind,
+      packageSelections,
+    })
   }
 
   return { name, phone, venue, date, instructions, locale, lines }
@@ -60,4 +69,23 @@ function parseDetails(body: unknown) {
 
 function text(value: unknown, max: number) {
   return typeof value === "string" ? value.trim().slice(0, max) : ""
+}
+
+function parsePackageSelections(value: unknown) {
+  if (value === undefined) return undefined
+  if (!value || typeof value !== "object") return null
+  const result: Record<string, string[]> = {}
+  for (const [slotId, picks] of Object.entries(value as Record<string, unknown>)) {
+    if (typeof slotId !== "string" || slotId.length > 40 || !Array.isArray(picks)) return null
+    if (picks.length > 12) return null
+    const ids: string[] = []
+    for (const pick of picks) {
+      if (typeof pick !== "string") return null
+      const id = pick.trim().slice(0, 40)
+      if (!id) return null
+      ids.push(id)
+    }
+    result[slotId] = ids
+  }
+  return result
 }

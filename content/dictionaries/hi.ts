@@ -152,6 +152,12 @@ export const dictionary = {
     note: "व्हाट्सऐप पूरा संदेश लेकर खुलेगा",
     required: "यह फ़ील्ड आवश्यक है।",
     invalidPhone: "सही फ़ोन नंबर लिखें।",
+    packageChoices: {
+      heading: "इस पैकेज के भीतर आपकी पसंद",
+      placeholder: "विकल्प चुनें",
+      choiceLabel: "विकल्प {n}",
+      incomplete: "भेजने या पीडीएफ डाउनलोड करने से पहले थाली/नाश्ता पैकेज में हर “type” वाला विकल्प पूरा करें।",
+    },
     eventTypes: {
       "bespoke-weddings": "बेस्पोक शादियाँ",
       "social-celebrations": "सामाजिक समारोह",

@@ -3,7 +3,15 @@
 import { useId, useState } from "react"
 import { useRouter } from "next/navigation"
 
+import { useDeleteConfirm } from "@/components/admin/delete-confirm-dialog"
 import { Button } from "@/components/ui/button"
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card"
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
@@ -29,11 +37,18 @@ const emptyDraft: Draft = {
   sort: "",
 }
 
-export function TestimonialsEditor({ testimonials }: { testimonials: Testimonial[] }) {
+export function TestimonialsEditor({
+  testimonials,
+  embedded = false,
+}: {
+  testimonials: Testimonial[]
+  embedded?: boolean
+}) {
   const router = useRouter()
   const [error, setError] = useState("")
   const [pending, setPending] = useState(false)
   const [draft, setDraft] = useState<Draft>(emptyDraft)
+  const { confirmDelete, deleteConfirmDialog } = useDeleteConfirm(pending)
 
   async function send(method: string, body: unknown) {
     setPending(true)
@@ -54,45 +69,58 @@ export function TestimonialsEditor({ testimonials }: { testimonials: Testimonial
   }
 
   return (
-    <section className="flex flex-col gap-4">
-      <div className="flex flex-col gap-2">
-        <h2 className="font-heading text-primary-foreground text-2xl font-normal">Testimonials</h2>
-        <p className="text-muted-foreground text-sm">
-          Changes are saved to public/data/testimonials.csv and appear on the home page immediately. English and Marathi
-          fields are required for the public site.
-        </p>
-      </div>
+    <section className="flex flex-col gap-6">
+      {deleteConfirmDialog}
+      {!embedded ? (
+        <div className="flex flex-col gap-2">
+          <h1 className="font-heading text-3xl font-normal">Testimonials admin</h1>
+          <p className="text-muted-foreground text-sm">
+            Changes appear on the home page immediately. English and Marathi fields are required for
+            the public site.
+          </p>
+        </div>
+      ) : null}
 
       {error ? <p className="text-destructive text-sm">{error}</p> : null}
 
-      <DraftForm
-        draft={draft}
-        onChange={setDraft}
-        pending={pending}
-        submitLabel="Add testimonial"
-        onSubmit={async () => {
-          const saved = await send("POST", bodyFromDraft(draft))
-          if (saved) setDraft(emptyDraft)
-        }}
-      />
-
-      <div className="flex flex-col gap-4">
-        {testimonials.map((item) => (
-          <RecordEditor
-            key={item.id}
-            title={item.quote.en.slice(0, 80) + (item.quote.en.length > 80 ? "…" : "")}
-            draft={fromTestimonial(item)}
+      <Card>
+        <CardHeader>
+          <CardTitle>Quotes</CardTitle>
+          <CardDescription>Add a new testimonial or edit an existing one below.</CardDescription>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-4">
+          <DraftForm
+            draft={draft}
+            onChange={setDraft}
             pending={pending}
-            onSave={(value) => send("PATCH", { id: item.id, ...bodyFromDraft(value) })}
-            onDelete={() => {
-              if (window.confirm("Delete this testimonial?")) {
-                return send("DELETE", { id: item.id })
-              }
-              return Promise.resolve(false)
+            submitLabel="Add testimonial"
+            onSubmit={async () => {
+              const saved = await send("POST", bodyFromDraft(draft))
+              if (saved) setDraft(emptyDraft)
             }}
           />
-        ))}
-      </div>
+
+          <div className="flex flex-col gap-4">
+            {testimonials.map((item) => (
+              <RecordEditor
+                key={item.id}
+                title={item.quote.en.slice(0, 80) + (item.quote.en.length > 80 ? "…" : "")}
+                draft={fromTestimonial(item)}
+                pending={pending}
+                onSave={(value) => send("PATCH", { id: item.id, ...bodyFromDraft(value) })}
+                onDelete={() => {
+                  confirmDelete({
+                    title: "Delete this testimonial?",
+                    description: "It will be removed from the home page.",
+                    onConfirm: () => send("DELETE", { id: item.id }),
+                  })
+                  return Promise.resolve(false)
+                }}
+              />
+            ))}
+          </div>
+        </CardContent>
+      </Card>
     </section>
   )
 }

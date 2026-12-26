@@ -7,6 +7,7 @@ export const adminCookieName = "vedant_admin"
 const attempts = new Map<string, { count: number; resetAt: number }>()
 
 export function adminPassword() {
+  console.log(process.env.ADMIN_PASSWORD)
   return process.env.ADMIN_PASSWORD?.trim() ?? ""
 }
 

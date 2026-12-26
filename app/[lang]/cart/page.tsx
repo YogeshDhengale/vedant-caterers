@@ -6,6 +6,7 @@ import { Suspense } from "react"
 import { CartPage } from "@/components/sections/cart-page"
 import { getDictionary } from "@/content/dictionaries"
 import { hasLocale, type Locale } from "@/lib/i18n"
+import { readMenu } from "@/lib/menu-store"
 import { buildSiteMetadata } from "@/lib/seo"
 
 export async function generateMetadata({
@@ -48,5 +49,6 @@ async function CartRoute({
   locale: Locale
 }) {
   await connection()
-  return <CartPage content={content} locale={locale} />
+  const menu = await readMenu()
+  return <CartPage content={content} locale={locale} menu={menu} />
 }

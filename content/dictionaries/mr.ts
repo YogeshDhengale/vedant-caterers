@@ -152,6 +152,12 @@ export const dictionary = {
     note: "व्हाट्सअॅप पूर्ण संदेशासह उघडेल",
     required: "हे क्षेत्र आवश्यक आहे.",
     invalidPhone: "योग्य फोन नंबर लिहा.",
+    packageChoices: {
+      heading: "या पॅकेजमधील तुमची निवड",
+      placeholder: "पदार्थ निवडा",
+      choiceLabel: "निवड {n}",
+      incomplete: "पाठवण्यापूर्वी किंवा पीडीएफ डाउनलोड करण्यापूर्वी थाळी/नाश्ता पॅकेजमधील प्रत्येक “type” निवड पूर्ण करा.",
+    },
     eventTypes: {
       "bespoke-weddings": "बेस्पोक लग्न",
       "social-celebrations": "सामाजिक सोहळे",

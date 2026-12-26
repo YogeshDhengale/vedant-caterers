@@ -12,9 +12,13 @@ import {
 } from "pdf-lib";
 
 import type { Locale } from "@/lib/i18n";
-import { menuSections } from "@/lib/menu-sections";
+import type { PackageSlotSelections } from "@/lib/cart";
 import type { MenuData } from "@/lib/menu-store";
 import { localized } from "@/lib/menu-text";
+import {
+  parsePackageSlotPickCount,
+  resolvePackageChoiceName,
+} from "@/lib/package-slot-options";
 import {
   drawShapedIndicText,
   measureIndicText,
@@ -24,11 +28,25 @@ import {
 const cream = rgb(0.925, 0.906, 0.882);
 const menuCream = rgb(0.98, 0.957, 0.922);
 const green = rgb(0.145, 0.275, 0.196);
-const itemsPerPage = 12;
+const categoryHeading = rgb(25 / 255, 50 / 255, 35 / 255);
+const itemsPerPage = 15;
+/** Dish name baselines aligned to `public/menu-page.pdf` (15 rows). */
 const rowBaselines = [
-  652.3, 617.7, 580.7, 541.2, 505.5, 469.7, 432.7, 398.1, 363.6, 326.6, 292.0,
-  255.0,
+  738.3, 705.6, 672.9, 638.3, 603.0, 568.5, 531.5, 492.0, 456.3, 420.5, 383.5, 349.0, 314.5,
+  277.5, 238.9,
 ];
+const menuItemColumnX = 72;
+const menuItemColumnWidth = 355;
+const menuIncludedColumnX = 456;
+const menuIncludedColumnWidth = 94;
+/** Cream patch sits on the text band only — avoid painting over the horizontal rule above the row. */
+const menuTextCoverYOffset = -2;
+const menuTextCoverHeight = 14;
+const menuIncludedCoverHeight = 16;
+
+type MenuPdfRow =
+  | { type: "section"; label: string }
+  | { type: "item"; label: string };
 
 export type ProgramPdfItem = {
   name: string;
@@ -39,9 +57,8 @@ export type ProgramPdfItem = {
 export type ProgramPdfLine = ProgramPdfItem & {
   key?: string;
   kind?: "package" | "dish";
+  packageSelections?: PackageSlotSelections;
 };
-
-const mixedPageTitle = "SELECTED MENU";
 
 export type ProgramPdfDetails = {
   name: string;
@@ -88,7 +105,7 @@ export async function buildProgramPdf(details: ProgramPdfDetails) {
 
   for (const page of menuPages(details.items)) {
     const [sheet] = await output.copyPages(menu, [0]);
-    paintMenuPage(sheet, page.title, page.items, fonts);
+    paintMenuPage(sheet, page.rows, fonts);
     output.addPage(sheet);
   }
 
@@ -118,8 +135,29 @@ export function expandProgramLines(
         });
         continue;
       }
+      const selections = line.packageSelections ?? {};
       for (let copy = 0; copy < line.quantity; copy += 1) {
         for (const dish of dishes) {
+          const pickCount = parsePackageSlotPickCount(dish.name.en);
+          if (pickCount > 0) {
+            const picks = (selections[dish.id] ?? []).filter(Boolean);
+            if (picks.length === pickCount) {
+              for (const pickId of picks) {
+                expanded.push({
+                  name: resolvePackageChoiceName(pickId, menu, locale),
+                  section: line.section,
+                  quantity: 1,
+                });
+              }
+            } else {
+              expanded.push({
+                name: localized(dish.name, locale),
+                section: line.section,
+                quantity: 1,
+              });
+            }
+            continue;
+          }
           expanded.push({
             name: localized(dish.name, locale),
             section: line.section,
@@ -189,43 +227,72 @@ function isMissingFile(error: unknown) {
 }
 
 function menuPages(items: ProgramPdfItem[]) {
-  const grouped = new Map<string, string[]>();
+  const flat = flattenMenuRows(items);
+  return paginateMenuRows(flat).map((rows) => ({ rows }));
+}
+
+function paginateMenuRows(allRows: MenuPdfRow[]): MenuPdfRow[][] {
+  const pages: MenuPdfRow[][] = [];
+  let index = 0;
+  let activeSection = "";
+
+  while (index < allRows.length) {
+    const page: MenuPdfRow[] = [];
+
+    if (allRows[index]?.type === "item" && activeSection) {
+      page.push({ type: "section", label: activeSection });
+    }
+
+    while (page.length < itemsPerPage && index < allRows.length) {
+      const row = allRows[index]!;
+
+      if (row.type === "section") {
+        activeSection = row.label;
+        const continuationHeader =
+          page.at(-1)?.type === "section" && page.at(-1)?.label === row.label;
+        if (continuationHeader) {
+          index += 1;
+          continue;
+        }
+        const nextIsItem = allRows[index + 1]?.type === "item";
+        if (nextIsItem && page.length >= itemsPerPage - 1) {
+          break;
+        }
+      }
+
+      if (page.length >= itemsPerPage) break;
+
+      page.push(row);
+      index += 1;
+    }
+
+    pages.push(page);
+  }
+
+  return pages;
+}
+
+function flattenMenuRows(items: ProgramPdfItem[]): MenuPdfRow[] {
+  const rows: MenuPdfRow[] = [];
+  let lastSection = "";
+
   for (const item of items) {
     const section = item.section.trim() || "Menu";
     const label =
       item.quantity > 1 ? `${item.name} x ${item.quantity}` : item.name;
-    const list = grouped.get(section) ?? [];
-    list.push(label);
-    grouped.set(section, list);
-  }
 
-  const orderedSections = [
-    ...menuSections.filter((section) => grouped.has(section)),
-    ...[...grouped.keys()].filter(
-      (section) =>
-        !menuSections.includes(section as (typeof menuSections)[number]),
-    ),
-  ];
-
-  const flat: Array<{ section: string; label: string }> = [];
-  for (const section of orderedSections) {
-    for (const label of grouped.get(section) ?? []) {
-      flat.push({ section, label });
+    if (section !== lastSection) {
+      rows.push({ type: "section", label: section });
+      lastSection = section;
     }
+    rows.push({ type: "item", label });
   }
 
-  const pages: Array<{ title: string; items: string[] }> = [];
-  for (let index = 0; index < flat.length; index += itemsPerPage) {
-    const slice = flat.slice(index, index + itemsPerPage);
-    const sections = new Set(slice.map((entry) => entry.section));
-    const title =
-      sections.size === 1
-        ? (slice[0]?.section ?? "Menu").toUpperCase()
-        : mixedPageTitle;
-    pages.push({ title, items: slice.map((entry) => entry.label) });
-  }
-  return pages;
+  return rows;
 }
+
+/** Rows below this baseline sit over the footer artwork — avoid wide cream clears there. */
+const menuRowClearMinY = 228;
 
 function paintCover(
   page: PDFPage,
@@ -323,23 +390,56 @@ function clipLine(
   return `${clipped}${suffix}`;
 }
 
-function paintMenuPage(
-  page: PDFPage,
-  title: string,
-  items: string[],
-  fonts: PdfFonts,
-) {
-  cover(page, 70, 730, 460, 62, menuCream);
-  drawCentered(page, title, 750, 28, fonts, 420);
+function paintMenuPage(page: PDFPage, rows: MenuPdfRow[], fonts: PdfFonts) {
+  cover(page, 70, 768, 460, 30, menuCream);
 
   rowBaselines.forEach((baseline, index) => {
-    const item = items[index];
-    if (!item) {
-      cover(page, 450, baseline - 4, 100, 18, menuCream);
+    const row = rows[index];
+    if (!row) {
+      clearMenuIncludedPlaceholder(page, baseline);
+      clearMenuItemPlaceholder(page, baseline);
       return;
     }
-    drawLeft(page, 72, baseline, item, fonts, 340, 12);
+    if (row.type === "section") {
+      clearMenuIncludedPlaceholder(page, baseline);
+      drawLeft(
+        page,
+        menuItemColumnX,
+        baseline + 4,
+        row.label.toUpperCase(),
+        fonts,
+        340,
+        11,
+        "bold",
+        categoryHeading,
+      );
+      return;
+    }
+    drawLeft(page, menuItemColumnX, baseline, row.label, fonts, 340, 12);
   });
+}
+
+function clearMenuItemPlaceholder(page: PDFPage, baseline: number) {
+  if (baseline < menuRowClearMinY) return;
+  cover(
+    page,
+    menuItemColumnX,
+    baseline + menuTextCoverYOffset,
+    menuItemColumnWidth,
+    menuTextCoverHeight,
+    menuCream,
+  );
+}
+
+function clearMenuIncludedPlaceholder(page: PDFPage, baseline: number) {
+  cover(
+    page,
+    menuIncludedColumnX,
+    baseline + menuTextCoverYOffset,
+    menuIncludedColumnWidth,
+    menuIncludedCoverHeight,
+    menuCream,
+  );
 }
 
 function replaceValue(
@@ -381,14 +481,16 @@ function drawLeft(
   fonts: PdfFonts,
   maxWidth: number,
   size: number,
+  weight: "regular" | "bold" = "regular",
+  color: typeof green = green,
 ) {
   const raw = value.trim();
   if (!raw) return;
-  const font = pickFont(raw, fonts);
+  const font = pickFont(raw, fonts, weight);
   const encoded = encodeForFont(raw, font, fonts);
   const fitted = fitText(font, encoded, maxWidth, size, fonts);
   if (!fitted.text) return;
-  drawTextValue(page, font, fitted.text, x, y, fitted.size, fonts, green);
+  drawTextValue(page, font, fitted.text, x, y, fitted.size, fonts, color);
 }
 
 function pickFont(

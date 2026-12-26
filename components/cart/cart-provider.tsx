@@ -2,7 +2,7 @@
 
 import { createContext, useContext, useEffect, useMemo, useState } from "react"
 
-import { isCartLine, type CartLine } from "@/lib/cart"
+import { isCartLine, type CartLine, type PackageSlotSelections } from "@/lib/cart"
 
 type CartContextValue = {
   ready: boolean
@@ -13,6 +13,7 @@ type CartContextValue = {
   setQuantity: (key: string, quantity: number) => void
   remove: (key: string) => void
   clear: () => void
+  setPackageSelections: (key: string, selections: PackageSlotSelections) => void
 }
 
 const CartContext = createContext<CartContextValue | null>(null)
@@ -63,8 +64,13 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       },
       remove: (key) => setLines((current) => current.filter((item) => item.key !== key)),
       clear: () => setLines([]),
+      setPackageSelections: (key, selections) => {
+        setLines((current) =>
+          current.map((item) => (item.key === key ? { ...item, packageSelections: selections } : item)),
+        )
+      },
     }
-  }, [lines])
+  }, [hydrated, lines])
 
   return <CartContext.Provider value={value}>{children}</CartContext.Provider>
 }

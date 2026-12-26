@@ -151,6 +151,12 @@ export const dictionary = {
     note: "WhatsApp will open with the full message to",
     required: "This field is required.",
     invalidPhone: "Enter a valid phone number.",
+    packageChoices: {
+      heading: "Your choices inside this package",
+      placeholder: "Select an item",
+      choiceLabel: "Choice {n}",
+      incomplete: "Complete every “type” choice in your thali or breakfast packages before sending or downloading.",
+    },
     eventTypes: {
       "bespoke-weddings": "Bespoke Weddings",
       "social-celebrations": "Social Celebrations",

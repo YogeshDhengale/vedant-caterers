@@ -4,7 +4,15 @@ import Image from "next/image"
 import { useId, useState } from "react"
 import { useRouter } from "next/navigation"
 
+import { useDeleteConfirm } from "@/components/admin/delete-confirm-dialog"
 import { Button } from "@/components/ui/button"
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card"
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import {
@@ -52,7 +60,13 @@ const emptyPhoto = (categoryId: string): PhotoDraft => ({
   sort: "",
 })
 
-export function GalleryEditor({ categories }: { categories: GalleryCategory[] }) {
+export function GalleryEditor({
+  categories,
+  embedded = false,
+}: {
+  categories: GalleryCategory[]
+  embedded?: boolean
+}) {
   const router = useRouter()
   const [error, setError] = useState("")
   const [pending, setPending] = useState(false)
@@ -60,6 +74,7 @@ export function GalleryEditor({ categories }: { categories: GalleryCategory[] })
   const [photoCategoryId, setPhotoCategoryId] = useState(categories[0]?.id ?? "")
   const [photoDraft, setPhotoDraft] = useState<PhotoDraft>(emptyPhoto(categories[0]?.id ?? ""))
   const [uploadName, setUploadName] = useState("")
+  const { confirmDelete, deleteConfirmDialog } = useDeleteConfirm(pending)
 
   async function send(method: string, url: string, body?: unknown) {
     setPending(true)
@@ -90,17 +105,27 @@ export function GalleryEditor({ categories }: { categories: GalleryCategory[] })
 
   return (
     <section className="flex flex-col gap-6">
-      <div className="flex flex-col gap-2">
-        <h2 className="font-heading text-primary-foreground text-2xl font-normal">Gallery</h2>
-        <p className="text-muted-foreground text-sm">
-          Images and metadata save to MongoDB when configured. English copy is required; add Marathi when ready.
-        </p>
-      </div>
+      {deleteConfirmDialog}
+      {!embedded ? (
+        <div className="flex flex-col gap-2">
+          <h1 className="font-heading text-3xl font-normal">Gallery admin</h1>
+          <p className="text-muted-foreground text-sm">
+            Images and metadata save to MongoDB when configured. English copy is required; add Marathi
+            when ready.
+          </p>
+        </div>
+      ) : null}
 
       {error ? <p className="text-destructive text-sm">{error}</p> : null}
 
-      <div className="flex flex-col gap-4">
-        <h3 className="text-lg font-medium">Categories</h3>
+      <Card>
+        <CardHeader>
+          <CardTitle>Categories</CardTitle>
+          <CardDescription>
+            Each category becomes a section on the public gallery page.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-4">
         <CategoryForm
           draft={categoryDraft}
           onChange={setCategoryDraft}
@@ -118,15 +143,23 @@ export function GalleryEditor({ categories }: { categories: GalleryCategory[] })
             pending={pending}
             onSave={(draft) => send("PATCH", "/api/gallery/categories", { id: category.id, ...categoryBody(draft) })}
             onDelete={async () => {
-              if (!window.confirm(`Delete “${category.title.en}” and its photos?`)) return
-              await send("DELETE", "/api/gallery/categories", { id: category.id })
+              confirmDelete({
+                title: `Delete “${category.title.en}”?`,
+                description: "This category and all photos inside it will be permanently removed.",
+                onConfirm: () => send("DELETE", "/api/gallery/categories", { id: category.id }),
+              })
             }}
           />
         ))}
-      </div>
+        </CardContent>
+      </Card>
 
-      <div className="flex flex-col gap-4">
-        <h3 className="text-lg font-medium">Photos</h3>
+      <Card>
+        <CardHeader>
+          <CardTitle>Photos</CardTitle>
+          <CardDescription>Upload images and assign them to a category.</CardDescription>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-4">
         <Select
           value={photoCategoryId || undefined}
           onValueChange={(value) => {
@@ -186,12 +219,16 @@ export function GalleryEditor({ categories }: { categories: GalleryCategory[] })
                 await send("PATCH", "/api/gallery/photos", { id: photo.id, ...photoBody(draft) })
               }}
               onDelete={async () => {
-                if (!window.confirm("Delete this photo?")) return
-                await send("DELETE", "/api/gallery/photos", { id: photo.id })
+                confirmDelete({
+                  title: "Delete this photo?",
+                  description: "The image will be removed from the gallery.",
+                  onConfirm: () => send("DELETE", "/api/gallery/photos", { id: photo.id }),
+                })
               }}
             />
           ))}
-      </div>
+        </CardContent>
+      </Card>
     </section>
   )
 }
